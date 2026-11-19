@@ -6,6 +6,8 @@ import path from "node:path"
 import { afterAll, test } from "bun:test"
 import { PULL_REF, bundleScript, pullSummary } from "../dist/v2/box/pull.js"
 import { boxName, listBoxes, readBox, removeBox, saveBox } from "../dist/v2/box/registry.js"
+import { parsePairLink } from "../dist/v2/box/server.js"
+import { usableModel } from "../dist/v2/box/up.js"
 
 const temp = mkdtempSync(path.join(os.tmpdir(), "opencode-e2b-box-"))
 afterAll(() => {
@@ -73,6 +75,25 @@ test("the pull summary counts commits", () => {
     "Branch e2b/b has the box's work (1 commit):\nabc one",
   )
   assert.match(pullSummary("b", { branch: "e2b/b", log: "abc one\ndef two" }), /\(2 commits\)/)
+})
+
+test("the sign-in link is read from opencode pair output", () => {
+  const out = [
+    "",
+    "  Open a link to connect. Links work once and expire in 5 minutes.",
+    "",
+    "  https://4096-abc.e2b.app/auth/connect/Q1DpTDp6iRXvPWAaeyzzRw",
+    "",
+    "  ██ ▄▄▄▄▄ █ ██▀▀▀█▄ ▄▄▀▀█",
+  ].join("\n")
+  assert.equal(parsePairLink(out), "https://4096-abc.e2b.app/auth/connect/Q1DpTDp6iRXvPWAaeyzzRw")
+  assert.equal(parsePairLink("Error: no service running"), undefined)
+})
+
+test("the box uses the local model only when its provider has a key", () => {
+  assert.equal(usableModel("anthropic/claude-haiku-5-5", ["anthropic"]), true)
+  assert.equal(usableModel("openai/gpt-6", ["anthropic"]), false)
+  assert.equal(usableModel(undefined, ["anthropic"]), false)
 })
 
 test("records are private to the user and round-trip", async () => {

@@ -13,7 +13,7 @@ import { waitHealthy } from "./server.js"
  */
 export async function attachBox(record: BoxRecord, access: E2BAccess): Promise<number> {
   await Sandbox.connect(record.sandboxId, access)
-  await waitHealthy(record.url)
+  await waitHealthy(record.url, record.password)
   const opencode = await localOpencode2()
   return new Promise((resolve, reject) => {
     const child = spawn(opencode, ["--server", record.url], {

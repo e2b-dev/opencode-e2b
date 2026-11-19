@@ -4,12 +4,14 @@ import { parseArgs } from "node:util"
 import { attachBox } from "../box/attach.js"
 import { defaultBoxName, describeBoxes, findBox, killBox, listWithState, stopBox } from "../box/manage.js"
 import { pullBox, pullSummary } from "../box/pull.js"
+import { openInBrowser } from "../box/local.js"
+import { webLink } from "../box/server.js"
 import { upBox } from "../box/up.js"
 import type { E2BAccess } from "../sandbox/create.js"
 import { gitRoot } from "../sync/files.js"
 import { UsageError } from "./usage-error.js"
 
-const ACTIONS = new Set(["up", "attach", "pull", "list", "stop", "kill"])
+const ACTIONS = new Set(["up", "open", "attach", "pull", "list", "stop", "kill"])
 
 export async function boxCommand(args: string[]): Promise<number> {
   const { values, positionals } = parseArgs({
@@ -20,6 +22,7 @@ export async function boxCommand(args: string[]): Promise<number> {
       hours: { type: "string", default: "1" },
       domain: { type: "string" },
       attach: { type: "boolean", default: false },
+      model: { type: "string" },
     },
   })
   const [action, given, ...extra] = positionals
@@ -53,6 +56,7 @@ export async function boxCommand(args: string[]): Promise<number> {
       name: await defaultBoxName(root, given),
       template: values.template,
       lifetimeMs: hours * 3_600_000,
+      model: values.model,
       access,
       progress: (step) => {
         console.error(`[e2b] ${step}`)
@@ -62,7 +66,9 @@ export async function boxCommand(args: string[]): Promise<number> {
     if (values.attach) {
       return attachBox(record, recordAccess(record, access))
     }
-    console.log(`Attach with: opencode-e2b box attach ${record.name}`)
+    const link = await webLink(record, recordAccess(record, access))
+    console.log(`Open it in the browser or the OpenCode app (one-time link, 5 minutes):\n  ${link}`)
+    console.log(`Or open the TUI on it: opencode-e2b box attach ${record.name}`)
     return 0
   }
 
@@ -71,13 +77,21 @@ export async function boxCommand(args: string[]): Promise<number> {
   if (action === "attach") {
     return attachBox(record, boxAccess)
   }
+  if (action === "open") {
+    const link = await webLink(record, boxAccess)
+    console.log(`One-time sign-in link for box "${record.name}" (5 minutes):\n  ${link}`)
+    if (process.stdout.isTTY) {
+      openInBrowser(link)
+    }
+    return 0
+  }
   if (action === "pull") {
     console.log(pullSummary(record.name, await pullBox(record, boxAccess)))
     return 0
   }
   if (action === "stop") {
     await stopBox(record, boxAccess)
-    console.log(`Box "${record.name}" is paused. Attach wakes it.`)
+    console.log(`Box "${record.name}" is paused. Open or attach wakes it.`)
     return 0
   }
   await killBox(record, boxAccess)
