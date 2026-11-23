@@ -52,15 +52,14 @@ export async function registerBoxCommands(plugin: PluginContext): Promise<void> 
     return model ? `${model.providerID}/${model.id}` : undefined
   }
 
-  /** The TUI shows only the first line of a reply, so it says where the link is. */
+  /** The TUI and the app show only the first line of a reply at first, so it stays short. */
   const linkText = async (status: string, name: string, link: string): Promise<string> => {
     const copied = await copyToClipboard(link)
     return [
-      copied
-        ? `${status} Sign-in link copied: paste it in the browser, or in the OpenCode app under Settings > Servers > Add server.`
-        : `${status} Open it in the browser, or paste it in the OpenCode app under Settings > Servers > Add server: ${link}`,
+      copied ? `${status} Sign-in link copied.` : `${status} Sign-in link: ${link}`,
+      `Paste it in the browser, or in the OpenCode app under Settings > Servers > Add server. It works once, for 5 minutes:`,
       link,
-      `The link works once, for 5 minutes. /e2b-box open ${name} opens the browser and copies a new one. /e2b-attach ${name} opens the box here in the TUI.`,
+      `/e2b-box open ${name} opens the browser and copies a new one. /e2b-attach ${name} opens the box here in the TUI.`,
     ].join("\n")
   }
 
