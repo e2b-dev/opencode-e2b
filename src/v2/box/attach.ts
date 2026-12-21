@@ -7,14 +7,25 @@ import { run } from "../sync/files.js"
 import type { BoxRecord } from "./registry.js"
 import { waitHealthy } from "./server.js"
 
-/**
- * Wake the box first: traffic alone wakes a paused box, but the request that woke it
- * hangs. Then run the local TUI against the box's server. Resolves with its exit code.
- */
+/** Wake the box, then run the local TUI against its server. Resolves with the TUI's exit code. */
 export async function attachBox(record: BoxRecord, access: E2BAccess): Promise<number> {
-  await Sandbox.connect(record.sandboxId, access)
-  await waitHealthy(record.url)
+  return openTui(record, await prepareAttach(record, access))
+}
+
+/**
+ * Everything that can take time or fail before the TUI opens. Wakes the box: traffic alone
+ * wakes a paused box, but the request that woke it hangs. Resolves with the local OpenCode 2
+ * command. A caller that owns the terminal runs this before it gives the terminal away.
+ */
+export async function prepareAttach(record: BoxRecord, access: E2BAccess): Promise<string> {
   const opencode = await localOpencode2()
+  await Sandbox.connect(record.sandboxId, access)
+  await waitHealthy(record.url, record.password)
+  return opencode
+}
+
+/** Run the local TUI against the box's server. Resolves with its exit code. */
+export function openTui(record: BoxRecord, opencode: string): Promise<number> {
   return new Promise((resolve, reject) => {
     const child = spawn(opencode, ["--server", record.url], {
       cwd: record.root,

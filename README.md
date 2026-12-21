@@ -102,29 +102,54 @@ Limits: the project must be a git repository; submodule contents and a linked wo
 
 A box is a sandbox with your project and an OpenCode 2 server in it. The agent keeps working when your laptop sleeps. Each box is one task.
 
+From OpenCode:
+
+```text
+/e2b-secrets set anthropic   once: stores ANTHROPIC_API_KEY as an E2B secret
+/e2b-box up                  start a box named after the branch; a sign-in link is copied
+/e2b-attach                  open the box's TUI here; quit it (Ctrl+C) to come back, the box keeps working
+/e2b-box open                open the box in the browser (and copy a second link for the OpenCode app)
+/e2b-box pull                the box's work, uncommitted files too, as branch e2b/<name>
+/e2b-box kill
+```
+
+Three ways to work in a box:
+
+| Where | How |
+| --- | --- |
+| This terminal | `/e2b-attach [name]` pauses your OpenCode and opens the box's TUI in its place. Quit it to come back. |
+| Browser | `/e2b-box open [name]` opens the box's web UI, signed in. Works on a phone too: open the link there. |
+| OpenCode app | Paste the copied link under Settings > Servers > Add server. The box shows next to your computer, with its own projects. |
+
+A sign-in link works once and expires in 5 minutes. `/e2b-box open` makes a new one any time, and wakes a paused box.
+
+From a shell:
+
 ```bash
 npm install -g @e2b/opencode         # the opencode-e2b command
 opencode-e2b secrets set anthropic   # once: stores ANTHROPIC_API_KEY (or stdin) as an E2B secret
 opencode-e2b box up --attach         # start a box named after the branch, open the TUI on it
+opencode-e2b box open                # open it in the browser instead
 opencode-e2b box pull                # the box's work, uncommitted files too, as branch e2b/<name>
 opencode-e2b box kill
 ```
 
 | Command | What it does |
 | --- | --- |
-| `box up [name]` | Uploads the project (tracked and uncommitted files, and `.git`) to the same path in a new sandbox, and starts `opencode2 serve` there. Options: `--template`, `--hours` (default 1), `--attach`. |
+| `box up [name]` | Uploads the project (tracked and uncommitted files, and `.git`) to the same path in a new sandbox, and starts OpenCode there as its background service. Prints a sign-in link. Options: `--template`, `--hours` (default 1), `--model <provider/model>`, `--attach`. |
+| `box open [name]` | Wakes the box if it is paused and prints a new sign-in link. In a terminal it also opens the browser. |
 | `box attach [name]` | Wakes the box if it is paused, then runs your local `opencode2 --server <box>`. |
 | `box pull [name]` | Commits the box's work in progress on a scratch ref (the agent's branch and index stay as they are) and fetches it as a git bundle into `e2b/<name>`. No credentials go to the box. |
 | `box list`, `box stop`, `box kill` | List the boxes this machine started, pause one, delete one. |
 | `secrets set\|list\|remove <provider>` | Model keys for boxes: `anthropic`, `openai`, `openrouter`. |
 
-The name defaults to the current branch, or to the project's only box. In OpenCode, `/e2b-box up|pull|list|stop|kill` and `/e2b-secrets` do the same. `/e2b-secrets set` takes the key from OpenCode's environment, never from the prompt.
+The name defaults to the current branch, or to the project's only box. In OpenCode, `/e2b-box up|open|pull|list|stop|kill`, `/e2b-attach` and `/e2b-secrets` do the same. `/e2b-secrets set` takes the key from OpenCode's environment, never from the prompt. A box started from OpenCode uses the same default model as your sessions, when its provider has a stored key.
 
 Model keys: a box gets a placeholder, and E2B's egress proxy puts the stored secret into requests to the provider's API. No process in the box holds the key. The box offers only the providers with a stored key, and commits with your git `user.name` and `user.email`.
 
-Each box has a random server password. It is stored with the box record in `~/.local/state/opencode-e2b/boxes/` (readable only by you), and never sent to E2B as metadata.
+Each box has a random server password. It is stored with the box record in `~/.local/state/opencode-e2b/boxes/` (readable only by you), and never sent to E2B as metadata. Sign-in links come from `opencode pair` in the box, so the password itself is never shown.
 
-A box pauses after `--hours`; attach wakes it. E2B plans cap the run time (1 hour on the lower plans).
+A box pauses after `--hours`; open or attach wakes it. E2B plans cap the run time (1 hour on the lower plans).
 
 ## Development
 

@@ -19,6 +19,8 @@ export interface UpRequest {
   template: string
   /** How long the box runs before E2B pauses it. Agents work without traffic from here. */
   lifetimeMs: number
+  /** `provider/model` for the box's sessions. Used when that provider has a stored key. */
+  model?: string
   access: E2BAccess
   network?: Network
   progress: (step: string) => void
@@ -55,7 +57,10 @@ export async function upBox(request: UpRequest): Promise<BoxRecord> {
     const url = await startServer(sandbox, root, password, {
       ...placeholderEnv(providers),
       // Only the providers with a stored key. Otherwise OpenCode may pick a free default model instead.
-      OPENCODE_CONFIG_CONTENT: JSON.stringify({ enabled_providers: providers }),
+      OPENCODE_CONFIG_CONTENT: JSON.stringify({
+        enabled_providers: providers,
+        ...(usableModel(request.model, providers) ? { model: request.model } : {}),
+      }),
     })
     const record: BoxRecord = {
       name,
@@ -100,4 +105,9 @@ async function headCommit(root: string): Promise<string | undefined> {
     (out) => out.toString().trim(),
     () => undefined,
   )
+}
+
+/** A model the box can run: its provider has a stored key. */
+export function usableModel(model: string | undefined, providers: readonly string[]): boolean {
+  return model !== undefined && providers.includes(model.split("/")[0] ?? "")
 }

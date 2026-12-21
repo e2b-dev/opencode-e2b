@@ -38,6 +38,10 @@
     "./server": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./tui": {
+      "types": "./dist/v2/tui.d.ts",
+      "default": "./dist/v2/tui.js"
     }
   },
   "publishConfig": {

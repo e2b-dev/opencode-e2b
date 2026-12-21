@@ -2,7 +2,7 @@
 /**
  * opencode-e2b: boxes (OpenCode running in an E2B sandbox) and the model keys they use.
  *
- *   opencode-e2b box up|attach|pull|list|stop|kill [name]
+ *   opencode-e2b box up|open|attach|pull|list|stop|kill [name]
  *   opencode-e2b secrets set|list|remove [provider]
  */
 
@@ -13,12 +13,13 @@ import { secretsCommand } from "./secrets.js"
 import { UsageError } from "./usage-error.js"
 
 const USAGE = `Usage:
-  opencode-e2b box up [name] [--template <name>] [--hours <n>] [--attach]
+  opencode-e2b box up [name] [--template <name>] [--hours <n>] [--model <provider/model>] [--attach]
                                  Start a box with this project and OpenCode in it
+  opencode-e2b box open [name]   Open a box in the browser (prints a one-time sign-in link)
   opencode-e2b box attach [name] Open the OpenCode TUI on a box
   opencode-e2b box pull [name]   Bring the box's work home as branch e2b/<name>
   opencode-e2b box list          The boxes this machine started
-  opencode-e2b box stop [name]   Pause a box. Attach wakes it.
+  opencode-e2b box stop [name]   Pause a box. Open or attach wakes it.
   opencode-e2b box kill [name]   Delete a box. Pull first.
   opencode-e2b secrets set <provider>     Store a model key as an E2B secret
   opencode-e2b secrets list               The providers with a stored key
