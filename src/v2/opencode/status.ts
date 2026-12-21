@@ -58,6 +58,6 @@ function describeHistory(history: GitHistory): string {
     case "sent":
       return "sent"
     case "skipped":
-      return `not sent: ${history.reason}. Plain git commands still run on your machine. Set git: true to send it anyway.`
+      return `not sent: ${history.reason}`
   }
 }

@@ -7,7 +7,7 @@
  * handling, and only the process runs somewhere else.
  *
  *   opencode/  the OpenCode side: hooks, tools, commands, status
- *   shell/     the shell redirect: shim, the socket it talks to, the runner, git routing
+ *   shell/     the shell redirect: shim, the socket it talks to, the runner, Git write checks
  *   sync/      keeping the sandbox copy equal to the host copy around each command
  *   sandbox/   one E2B sandbox per project
  *   box/       boxes: OpenCode itself running in a sandbox, for long tasks
