@@ -7,7 +7,7 @@
 import type { Plugin } from "@opencode/plugin/tui"
 
 async function attach(context: Plugin.Context, given: string | undefined): Promise<void> {
-  const [{ attachBox }, { findBox }, { parseOptions }, { gitRoot }] = await Promise.all([
+  const [{ openTui, prepareAttach }, { findBox }, { parseOptions }, { gitRoot }] = await Promise.all([
     import("./box/attach.js"),
     import("./box/manage.js"),
     import("./options.js"),
@@ -18,9 +18,12 @@ async function attach(context: Plugin.Context, given: string | undefined): Promi
     apiKey: process.env.E2B_API_KEY,
     domain: record.domain ?? parseOptions(context.options).domain,
   }
+  // Waking a paused box can take a while. Do it while this TUI still shows, not on a blank terminal.
+  context.ui.toast.show({ message: `Opening box "${record.name}"...`, variant: "info" })
+  const opencode = await prepareAttach(record, access)
   await context.renderer.suspend()
   try {
-    await attachBox(record, access)
+    await openTui(record, opencode)
   } finally {
     await context.renderer.resume()
   }

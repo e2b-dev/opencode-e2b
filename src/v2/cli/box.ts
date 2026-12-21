@@ -8,6 +8,7 @@ import { openInBrowser } from "../box/local.js"
 import { webLink } from "../box/server.js"
 import { upBox } from "../box/up.js"
 import type { E2BAccess } from "../sandbox/create.js"
+import { errorText } from "../shell/runner.js"
 import { gitRoot } from "../sync/files.js"
 import { UsageError } from "./usage-error.js"
 
@@ -66,9 +67,15 @@ export async function boxCommand(args: string[]): Promise<number> {
     if (values.attach) {
       return attachBox(record, recordAccess(record, access))
     }
-    const link = await webLink(record, recordAccess(record, access))
-    console.log(`Open it in the browser or the OpenCode app (one-time link, 5 minutes):\n  ${link}`)
-    console.log(`Or open the TUI on it: opencode-e2b box attach ${record.name}`)
+    // The box is up and saved by now. A link that fails must not fail the command.
+    try {
+      const link = await webLink(record, recordAccess(record, access))
+      console.log(`Open it in the browser or the OpenCode app (one-time link, 5 minutes):\n  ${link}`)
+      console.log(`Or open the TUI on it: opencode-e2b box attach ${record.name}`)
+    } catch (err) {
+      console.error(errorText(err))
+      console.log(`Open the TUI on it: opencode-e2b box attach ${record.name}`)
+    }
     return 0
   }
 

@@ -34,12 +34,16 @@ function clipboardCommands(): string[][] {
   return [["wl-copy"], ["xclip", "-selection", "clipboard"], ["xsel", "--clipboard", "--input"]]
 }
 
-function pipeTo(command: string, args: string[], input: string): Promise<boolean> {
+/** Resolves true when the command took the input and exited with 0. Never rejects or throws. */
+export function pipeTo(command: string, args: string[], input: string): Promise<boolean> {
   return new Promise((resolve) => {
     const child = spawn(command, args, { stdio: ["pipe", "ignore", "ignore"] })
     child.on("error", () => {
       resolve(false)
     })
+    // A tool that exits before it reads (xclip with no display) makes the write fail with EPIPE.
+    // Without a listener that error is uncaught and ends the process. The exit code tells the result.
+    child.stdin.on("error", () => undefined)
     child.on("exit", (code) => {
       resolve(code === 0)
     })

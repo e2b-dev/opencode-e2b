@@ -1,6 +1,6 @@
 /** OpenCode 2 serving inside a box, behind a password. */
 
-import { Sandbox } from "e2b"
+import { CommandExitError, Sandbox } from "e2b"
 import type { E2BAccess } from "../sandbox/create.js"
 import { quote, sh } from "../sync/remote.js"
 import type { BoxRecord } from "./registry.js"
@@ -76,11 +76,33 @@ export async function waitHealthy(url: string, password: string): Promise<void> 
 export async function webLink(record: BoxRecord, access: E2BAccess): Promise<string> {
   const sandbox = await Sandbox.connect(record.sandboxId, access)
   await waitHealthy(record.url, record.password)
-  const link = parsePairLink(await sh(sandbox, `opencode2 pair --url ${quote(record.url)}`))
+  const link = parsePairLink(await pairOutput(sandbox, record))
   if (!link) {
-    throw new Error("OpenCode in the box did not print a sign-in link")
+    throw new Error(noLinkText(record.name, ""))
   }
   return link
+}
+
+async function pairOutput(sandbox: Sandbox, record: BoxRecord): Promise<string> {
+  try {
+    return (await sandbox.commands.run(`opencode2 pair --url ${quote(record.url)}`)).stdout
+  } catch (err) {
+    if (err instanceof CommandExitError) {
+      throw new Error(noLinkText(record.name, err.stderr.trim() || err.stdout.trim()), { cause: err })
+    }
+    throw err
+  }
+}
+
+/**
+ * Why a box gave no sign-in link, and what to do. The usual cause is a box from version 0.2,
+ * which runs `opencode serve`: `opencode pair` only makes links for the background service.
+ */
+export function noLinkText(name: string, reason: string): string {
+  return [
+    `Box "${name}" did not give a sign-in link${reason ? `: ${reason}` : "."}`,
+    `A box started with an older version of this plugin cannot make one. Attach to it in the terminal, or pull its work, kill it and start it again.`,
+  ].join("\n")
 }
 
 /** The sign-in link in `opencode pair` output, which also holds a QR code. */

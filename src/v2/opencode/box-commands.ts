@@ -21,6 +21,7 @@ import {
   storedProviders,
 } from "../providers.js"
 import type { E2BAccess } from "../sandbox/create.js"
+import { errorText } from "../shell/runner.js"
 import type { PluginContext } from "./context.js"
 
 type SessionID = Parameters<Plugin.Context["session"]["synthetic"]>[0]["sessionID"]
@@ -29,6 +30,27 @@ const BOX_USAGE =
   "Usage: /e2b-box up|open|pull|list|stop|kill [name]. The name defaults to the current branch, or the project's only box. To open a box in this TUI: /e2b-attach [name]."
 const BOX_ACTIONS = new Set(["up", "open", "pull", "list", "stop", "kill"])
 const SECRETS_USAGE = `Usage: /e2b-secrets set|remove <provider>, or /e2b-secrets list. Providers: ${PROVIDER_IDS.join(", ")}.`
+
+/**
+ * The reply that hands over a sign-in link. The TUI and the app show only the first line at
+ * first, so it stays short. A copied link is left out: the reply stays in the session.
+ */
+export function linkReply(status: string, name: string, link: string, copied: boolean): string {
+  return [
+    copied ? `${status} Sign-in link copied.` : `${status} Sign-in link: ${link}`,
+    `Paste it in the browser, or in the OpenCode app under Settings > Servers > Add server. It works once, for 5 minutes.`,
+    `/e2b-box open ${name} opens the browser and copies a new one. /e2b-attach ${name} opens the box here in the TUI.`,
+  ].join("\n")
+}
+
+/** The reply to `/e2b-box up` when the box started but gave no sign-in link. */
+export function upWithoutLink(name: string, reason: string): string {
+  return [
+    `Box "${name}" is up, without a sign-in link.`,
+    reason,
+    `/e2b-box open ${name} tries again. /e2b-attach ${name} opens the box here in the TUI.`,
+  ].join("\n")
+}
 
 export async function registerBoxCommands(plugin: PluginContext): Promise<void> {
   const { opencode, opts, root } = plugin
@@ -52,16 +74,8 @@ export async function registerBoxCommands(plugin: PluginContext): Promise<void> 
     return model ? `${model.providerID}/${model.id}` : undefined
   }
 
-  /** The TUI and the app show only the first line of a reply at first, so it stays short. */
-  const linkText = async (status: string, name: string, link: string): Promise<string> => {
-    const copied = await copyToClipboard(link)
-    return [
-      copied ? `${status} Sign-in link copied.` : `${status} Sign-in link: ${link}`,
-      `Paste it in the browser, or in the OpenCode app under Settings > Servers > Add server. It works once, for 5 minutes:`,
-      link,
-      `/e2b-box open ${name} opens the browser and copies a new one. /e2b-attach ${name} opens the box here in the TUI.`,
-    ].join("\n")
-  }
+  const linkText = async (status: string, name: string, link: string): Promise<string> =>
+    linkReply(status, name, link, await copyToClipboard(link))
 
   /** The text of the reply to `/e2b-box <action> [name]`. */
   const box = async (
@@ -92,7 +106,12 @@ export async function registerBoxCommands(plugin: PluginContext): Promise<void> 
           progress(`Box "${name}": ${step}...`)
         },
       })
-      return linkText(`Box "${record.name}" is up.`, record.name, await webLink(record, access))
+      // The box is up and saved by now. A link that fails must not report the start as failed.
+      try {
+        return await linkText(`Box "${record.name}" is up.`, record.name, await webLink(record, access))
+      } catch (err) {
+        return upWithoutLink(record.name, errorText(err))
+      }
     }
     const record = await findBox(root, given)
     const boxAccess = { ...access, domain: record.domain ?? access.domain }
