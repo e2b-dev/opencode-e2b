@@ -5,7 +5,7 @@
 
 import { fileURLToPath } from "node:url"
 import type { PluginContext } from "./context.js"
-import { GIT_WRITE, NO_HOOKS, isLocalGit } from "../shell/git.js"
+import { isGitWrite } from "../shell/git.js"
 import { ENV } from "../shell/protocol.js"
 
 // dist/v2/opencode/hooks.js -> bin/bash at the package root.
@@ -16,21 +16,17 @@ const SANDBOX_NOTE = [
   "Commands run in an isolated E2B Linux sandbox (bash), not on the user machine.",
   "The project is at the same path there. It is synced before and after every command: your file edits are visible to commands, and files that commands change come back.",
   "Gitignored files (node_modules, dist, build output, coverage, logs) exist only in the sandbox. Read them with e2b_read or this tool, not with the read tool.",
-  "git commands given as a plain single command (git status, git add, git commit, git checkout...) run on the user machine, where the real repository is. Run each git command on its own, never combined with other commands. git hooks do not run for them.",
+  "Git runs in the sandbox too. Changes to .git never sync back. Leave staging, commits and other Git writes to the user in their local terminal.",
   "Servers must listen on 0.0.0.0. Use e2b_preview_url to give the user a link.",
 ].join(" ")
 
 export async function registerHooks(plugin: PluginContext, socket: string): Promise<void> {
   const { opencode, opts, runner, sandboxSwitch } = plugin
 
-  // The hook only sets env and the shell: it also runs for commands that the
-  // permission check then denies, so the sandbox starts when the shim connects.
+  // Shell quoting and Git option abbreviations make it unsafe to pick host commands by text.
+  // Only set the shell and env here, since OpenCode can still deny the command.
   await opencode.shell.hook("create.before", (invocation) => {
     if (!sandboxSwitch.enabled) {
-      return
-    }
-    if (isLocalGit(invocation.command)) {
-      invocation.env = { ...invocation.env, ...NO_HOOKS }
       return
     }
     invocation.env = {
@@ -59,13 +55,10 @@ export async function registerHooks(plugin: PluginContext, socket: string): Prom
     if (!sandboxSwitch.enabled || input.action !== "shell" || input.effect === "deny") {
       return
     }
-    // A plain git command runs on the user's machine (see the shell hook). Combined
-    // with other commands it would run in the sandbox, where its history changes are lost.
-    const plain = input.resources.length === 1 && isLocalGit(input.resources[0] ?? "")
-    const blocked = input.resources.find((resource) => GIT_WRITE.test(resource.trim()))
-    if (blocked && !plain) {
+    if (input.resources.some(isGitWrite)) {
       input.effect = "deny"
-      input.message = `"${blocked}" changes git history or the index, so it must run on the user's machine. That works only as a plain single git command: run it on its own, without other commands, pipes or variables.`
+      input.message =
+        "Git history and index changes do not sync back from the sandbox. Leave Git writes to the user in their local terminal."
     }
   })
 
